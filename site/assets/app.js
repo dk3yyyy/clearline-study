@@ -25,6 +25,19 @@ function objectiveBody(text) {
   const rest = raw.slice(head.length);
   return `${esc(head)}…<span class="objective-rest" hidden>${esc(rest)}</span><button class="objective-expand" type="button" aria-expanded="false">Show full objective</button>`;
 }
+/* After the stage is replaced the focused button no longer exists, so focus
+   falls back to <body> and a keyboard user has to tab from the top again. */
+function focusQuestionStem() {
+  const stem = $('.question-stem');
+  if (!stem) return;
+  const card = stem.closest('.question-card');
+  stem.focus({ preventScroll: true });
+  if (!card) return;
+  const top = card.getBoundingClientRect().top;
+  // Bring a new question to the top of the viewport, but leave one that is
+  // already in place alone.
+  if (top < 0 || top > 120) card.scrollIntoView({ block: 'start' });
+}
 const shortObjective = (text, limit = 120) => {
   const raw = String(text ?? '');
   return raw.length > limit ? `${raw.slice(0, limit - 1).trimEnd()}…` : raw;
@@ -582,6 +595,7 @@ function renderPracticeQuestion() {
     if (practiceState.index < practiceState.questions.length) focusQuestion();
   });
   stage.querySelector('[data-report]')?.addEventListener('click', () => openReport(q.id));
+  if (!revealed) requestAnimationFrame(focusQuestionStem);
 }
 
 function announcePractice(message) {
@@ -778,9 +792,9 @@ function renderExamQuestion() {
     renderExamQuestion();
     setTimeout(() => $('#next-exam')?.focus(), 0);
   }));
-  $$('[data-index]').forEach((button) => button.addEventListener('click', () => { examState.index = Number(button.dataset.index); renderExamQuestion(); }));
-  $('#prev-exam')?.addEventListener('click', () => { examState.index = Math.max(0, examState.index - 1); renderExamQuestion(); });
-  $('#next-exam')?.addEventListener('click', () => { if (examState.index + 1 < questions.length) { examState.index += 1; renderExamQuestion(); } else { submitExam(); } });
+  $$('[data-index]').forEach((button) => button.addEventListener('click', () => { examState.index = Number(button.dataset.index); renderExamQuestion(); requestAnimationFrame(focusQuestionStem); }));
+  $('#prev-exam')?.addEventListener('click', () => { examState.index = Math.max(0, examState.index - 1); renderExamQuestion(); requestAnimationFrame(focusQuestionStem); });
+  $('#next-exam')?.addEventListener('click', () => { if (examState.index + 1 < questions.length) { examState.index += 1; renderExamQuestion(); requestAnimationFrame(focusQuestionStem); } else { submitExam(); } });
   $('#submit-exam')?.addEventListener('click', () => submitExam());
   $('#submit-exam-side')?.addEventListener('click', () => submitExam());
   $('#pause-exam')?.addEventListener('click', toggleExamPause);
