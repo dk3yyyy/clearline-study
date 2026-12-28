@@ -1196,9 +1196,8 @@ function render() {
   const [section, id] = path;
   const labels = { '': 'Home', qual: 'Qualification overview', learn: 'Syllabus', practice: 'Practice', exam: 'Mock paper', checklists: 'Practical checklist', weak: 'Weak spots', reports: 'Question reports', about: 'About the sources', attempt: 'Attempt review' };
   const qual = id ? qualById(id) : null;
-  const unknownPage = Boolean(id) && (
-    ((['qual', 'learn', 'practice', 'exam', 'checklists'].includes(section) && !qual)
-      || (section === 'attempt' && !store.attempts.some((item) => item.id === id))));
+  const unknownPage = (['qual', 'learn', 'practice', 'exam', 'checklists'].includes(section) && Boolean(id) && !qual)
+    || (section === 'attempt' && (!id || !store.attempts.some((item) => item.id === id)));
   const label = unknownPage ? 'Page not found' : (labels[section || ''] || 'Page not found');
   document.title = `${label}${qual && !unknownPage ? ` · ${qual.id}` : ''} · ShiftReady`;
   if (!section) return renderHome();
