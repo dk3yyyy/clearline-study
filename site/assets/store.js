@@ -51,9 +51,32 @@ export function mergeStore(local, remote) {
     attempts,
     reports,
     reportsClearedAt: clearedAt ? new Date(clearedAt).toISOString() : '',
-    // A flag set in either tab stays set. Turning one off in the tab that is
-    // saving wins, because that is the most recent deliberate action.
-    studied: { ...(theirs.studied || {}), ...(mine.studied || {}) },
-    checklist: { ...(theirs.checklist || {}), ...(mine.checklist || {}) }
+    studied: mergeFlags(mine.studied, theirs.studied, mine.studiedAt, theirs.studiedAt),
+    studiedAt: mergeStamps(mine.studiedAt, theirs.studiedAt),
+    checklist: mergeFlags(mine.checklist, theirs.checklist, mine.checklistAt, theirs.checklistAt),
+    checklistAt: mergeStamps(mine.checklistAt, theirs.checklistAt)
   };
+}
+
+// studied and checklist are plain { id: boolean } maps. Each tab stamps the key
+// it changes in studiedAt / checklistAt, so a stale "false" held in one tab can
+// no longer clear a newer "true" set in another. Without stamps on either side
+// the saving tab still wins, as before.
+function mergeFlags(mine, theirs, mineAt, theirsAt) {
+  const out = { ...(theirs || {}) };
+  for (const [key, value] of Object.entries(mine || {})) {
+    if (!(key in out)) { out[key] = value; continue; }
+    const a = Date.parse(mineAt?.[key] || '') || 0;
+    const b = Date.parse(theirsAt?.[key] || '') || 0;
+    if (a >= b) out[key] = value;
+  }
+  return out;
+}
+
+function mergeStamps(mine, theirs) {
+  const out = { ...(theirs || {}) };
+  for (const [key, value] of Object.entries(mine || {})) {
+    if ((Date.parse(value || '') || 0) >= (Date.parse(out[key] || '') || 0)) out[key] = value;
+  }
+  return out;
 }

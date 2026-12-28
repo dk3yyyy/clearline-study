@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { requiredMarks, markPaper, hasPassed } from '../site/assets/scoring.js';
+import { requiredMarks, markPaper, hasPassed, attemptPassed } from '../site/assets/scoring.js';
 
 const question = (id, answer_index, unit = 'U1-COMMON', objective_id = 'U1-COMMON-S1-O1') => ({
   id, answer_index, unit, objective_id
@@ -113,4 +113,16 @@ test('markPaper counts blanks in unit and objective totals', () => {
 test('markPaper survives an empty paper or missing answers object', () => {
   assert.deepEqual(markPaper([], {}), { correct: 0, total: 0, records: [], byUnit: {}, byObjective: {} });
   assert.deepEqual(markPaper([question('q1', 1)]).records, []);
+});
+
+test('a saved attempt passes at the marks it needed, not the rounded percentage', () => {
+  assert.equal(attemptPassed({ correct: 50, total: 72, passMark: 70, needed: 50 }), true);
+  assert.equal(attemptPassed({ correct: 49, total: 72, passMark: 70, needed: 50 }), false);
+  // Attempts saved before the needed field existed fall back to the percentage.
+  assert.equal(attemptPassed({ correct: 50, total: 72, passMark: 70 }), false);
+  assert.equal(attemptPassed({ correct: 36, total: 50, passMark: 70 }), true);
+  assert.equal(attemptPassed(null), false);
+  // A stored attempt from before the field existed uses the format's figure.
+  assert.equal(attemptPassed({ correct: 50, total: 72, passMark: 70 }, 50), true);
+  assert.equal(attemptPassed({ correct: 49, total: 72, passMark: 70 }, 50), false);
 });

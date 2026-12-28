@@ -19,7 +19,13 @@
     <p style="color:#FFB81C;font-weight:700;letter-spacing:.08em;text-transform:uppercase">ShiftReady</p>
     <h1>Page not found.</h1>
     <p>The address does not match a page on this site. Start from the qualification chooser and the app will keep the route in the address bar.</p>
-    <a href="/clearline-study/">Back to ShiftReady</a>
+    <a href="./" id="home-link">Back to ShiftReady</a>
   </main>
+  <script>
+    // A 404 is served at any depth, where ./ would climb only one level.
+    try {
+      document.getElementById('home-link').href = /^\/clearline-study(\/|$)/.test(location.pathname) ? '/clearline-study/' : '/';
+    } catch (error) {}
+  </script>
 </body>
 </html>
