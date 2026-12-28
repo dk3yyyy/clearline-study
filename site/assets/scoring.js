@@ -54,10 +54,12 @@ export function hasPassed(correct, total, passMark, publishedMark = null, publis
 
 /* Did a saved attempt pass? Attempts made since the review pass store the
    marks they needed, which keeps a 50/72 paper at 69% a pass. Older attempts
-   predate that field, so they fall back to the rounded percentage. */
-export function attemptPassed(attempt) {
+   predate that field: the caller can pass the figure from the published format,
+   and without one we fall back to the rounded percentage. */
+export function attemptPassed(attempt, fallbackNeeded = null) {
   if (!attempt) return false;
-  if (Number.isFinite(attempt.needed)) return attempt.correct >= attempt.needed;
+  const needed = Number.isFinite(attempt.needed) ? attempt.needed : fallbackNeeded;
+  if (Number.isFinite(needed)) return attempt.correct >= needed;
   const score = attempt.total ? Math.round((attempt.correct / attempt.total) * 100) : 0;
   return score >= (attempt.passMark || 70);
 }

@@ -968,6 +968,16 @@ function renderWeak() {
   const firstQual = DATA.syllabus.qualifications.find((qual) => covered.has(qual.id));
   $('#app').innerHTML = `<section class="page-head"><div class="shell"><div class="breadcrumb"><a href="${href('')}">Home</a><span>/</span><span>Weak spots</span></div><div class="page-head-grid"><div><p class="kicker">Weak spots</p><h1>Questions to work on.</h1><p>Questions you answered incorrectly are stored in this browser. Drill them, then return to the syllabus or try another practice set.</p></div><aside class="page-head-aside"><dl class="qual-stats"><div><dt>Missed</dt><dd>${wrong.length}</dd></div><div><dt>Qualifications</dt><dd>${covered.size}</dd></div></dl>${firstQual ? `<a class="button button-primary" href="${href(`practice/${firstQual.id}?mode=weak`)}">Drill ${esc(firstQual.name)} questions</a>` : ''}</aside></div></div></section><section class="page-section"><div class="shell">${rows ? `<div class="list-page">${rows}</div>` : `<div class="empty-card"><h2>Nothing to drill yet.</h2><p>Practice a set or submit a mock paper. Questions you answer incorrectly will appear here.</p><a class="button button-primary" href="${href('practice/DS')}">Start practice</a></div>`}</div></section>`;
 }
+// Attempts saved before the `needed` field existed carry only a percentage.
+// Work the marks out from the published format so a 50/72 paper still shows as
+// a pass on the reports list.
+function legacyNeeded(attempt) {
+  const qual = qualById(attempt.qual);
+  const format = qual ? formatFor(qual, attempt.unit) : null;
+  if (!format) return null;
+  return requiredMarks(attempt.total, format.pass_mark, format.pass_answers, format.questions);
+}
+
 function renderReports() {
   setActiveNav('');
   const rows = store.reports.map((r) => {
@@ -976,10 +986,10 @@ function renderReports() {
   }).join('');
   const attemptRows = store.attempts.slice(0, 8).map((attempt) => {
     const score = attempt.total ? Math.round((attempt.correct / attempt.total) * 100) : 0;
-    const passed = attemptPassed(attempt);
+    const passed = attemptPassed(attempt, legacyNeeded(attempt));
     return `<div class="list-row"><div><h3>${esc(attempt.qual)} · ${esc(shortUnitName(attempt.unit, attempt.unit))}</h3><p>${score}% · ${attempt.correct}/${attempt.total} · ${esc(new Date(attempt.date).toLocaleString('en-GB'))}</p></div><div class="list-row-actions"><span class="pill">${passed ? 'above pass mark' : 'below pass mark'}</span><a class="text-link" href="${href(`attempt/${attempt.id}`)}">Review</a></div></div>`;
   }).join('');
-  $('#app').innerHTML = `<section class="page-head"><div class="shell"><div class="breadcrumb"><a href="${href('')}">Home</a><span>/</span><span>Question reports</span></div><div class="page-head-grid"><div><p class="kicker">Question quality</p><h1>Question reports.</h1><p>Reports stay in this browser until you export them. Nothing is sent anywhere automatically. Export the JSON if you want to keep or share a copy.</p></div><aside class="page-head-aside"><dl class="qual-stats"><div><dt>Saved reports</dt><dd>${store.reports.length}</dd></div><div><dt>Storage</dt><dd>Local</dd></div></dl><button class="button button-primary" type="button" id="export-reports" ${store.reports.length ? '' : 'disabled'}>Export JSON</button><button class="button button-ghost" type="button" id="clear-reports" ${store.reports.length ? '' : 'disabled'} style="margin-top:8px">Clear reports</button></aside></div></div></section><section class="page-section"><div class="shell">${rows ? `<div class="list-page">${rows}</div>` : '<div class="empty-card"><h2>Nothing reported.</h2><p>Use “Report an issue” under any practice question.</p></div>'}</div></section><section class="page-section"><div class="shell"><div class="section-heading"><div><h2>Recent mock attempts.</h2></div><p>Stored in this browser. Review opens the whole paper, with the correct answer and explanation for every question.</p></div>${attemptRows ? `<div class="list-page">${attemptRows}</div>` : '<p class="empty-note">No mock attempts yet.</p>'}</div></section>`;
+  $('#app').innerHTML = `<section class="page-head"><div class="shell"><div class="breadcrumb"><a href="${href('')}">Home</a><span>/</span><span>Question reports</span></div><div class="page-head-grid"><div><p class="kicker">Question quality</p><h1>Question reports.</h1><p>Reports stay in this browser until you export them. Nothing is sent anywhere automatically. Export the JSON if you want to keep or share a copy.</p></div><aside class="page-head-aside"><dl class="qual-stats"><div><dt>Saved reports</dt><dd>${store.reports.length}</dd></div><div><dt>Storage</dt><dd>Local</dd></div></dl><button class="button button-primary" type="button" id="export-reports" ${store.reports.length ? '' : 'disabled'}>Export JSON</button><button class="button button-ghost" type="button" id="clear-reports" ${store.reports.length ? '' : 'disabled'} style="margin-top:8px">Clear reports</button></aside></div></div></section><section class="page-section"><div class="shell">${rows ? `<div class="list-page">${rows}</div>` : '<div class="empty-card"><h2>Nothing reported.</h2><p>Use “Report an issue” under any practice question.</p></div>'}</div></section><section class="page-section"><div class="shell"><div class="section-heading"><div><h2>Recent mock attempts.</h2></div><p>Stored in this browser. Review opens the whole paper, with an explanation for every question and the correct answer wherever you missed it.</p></div>${attemptRows ? `<div class="list-page">${attemptRows}</div>` : '<p class="empty-note">No mock attempts yet.</p>'}</div></section>`;
   $('#export-reports')?.addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(store.reports, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -1258,10 +1268,11 @@ function render() {
   const [section, id] = path;
   const labels = { '': 'Home', qual: 'Qualification overview', learn: 'Syllabus', practice: 'Practice', exam: 'Mock paper', checklists: 'Practical checklist', weak: 'Weak spots', reports: 'Question reports', about: 'About the sources', attempt: 'Attempt review' };
   const qual = id ? qualById(id) : null;
-  const unknownPage = (['qual', 'learn', 'practice', 'exam', 'checklists'].includes(section) && Boolean(id) && !qual)
+  const qualScoped = ['qual', 'learn', 'practice', 'exam', 'checklists'].includes(section);
+  const unknownPage = (qualScoped && Boolean(id) && !qual)
     || (section === 'attempt' && (!id || !store.attempts.some((item) => item.id === id)));
   const label = unknownPage ? 'Page not found' : (labels[section || ''] || 'Page not found');
-  document.title = `${label}${qual && !unknownPage ? ` · ${qual.id}` : ''} · ShiftReady`;
+  document.title = `${label}${qualScoped && qual ? ` · ${qual.id}` : ''} · ShiftReady`;
   if (!section) return renderHome();
   if (section === 'qual') return renderQual(id || 'DS');
   if (section === 'learn') return renderLearn(id || 'DS');

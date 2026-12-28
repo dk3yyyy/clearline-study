@@ -359,14 +359,14 @@ dl.qual-stats dt { color: var(--muted); }
   /* Brand, menu and the two icon buttons were wider than the shell at 390px
      and pushed the header sideways. Let the wordmark shrink, not the page. */
   .topbar-inner { gap: 8px; }
-  .brand { flex: 0 1 auto; min-width: 0; gap: 8px; }
-  .brand-mark { width: 30px; height: 30px; flex: none; }
-  .brand-mark svg { width: 18px; height: 18px; }
-  .brand-name { font-size: 19px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .brand { flex: 0 1 auto; min-width: 0; gap: 8px; }
+  .topbar .brand-mark { width: 30px; height: 30px; flex: none; }
+  .topbar .brand-mark svg { width: 18px; height: 18px; }
+  .topbar .brand-name { font-size: 19px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .topbar-actions { gap: 6px; flex: none; }
 }
 @media (max-width: 360px) {
-  .brand-name { font-size: 16px; }
+  .topbar .brand-name { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
