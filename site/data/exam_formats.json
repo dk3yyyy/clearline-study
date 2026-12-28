@@ -163,18 +163,6 @@
       }
     ]
   },
-  "EFAW": {
-    "source": "unconfirmed: supporting first-aid revision module, not an SIA exam format",
-    "units": [
-      {
-        "unit": "EFAW",
-        "questions": 20,
-        "minutes": 30,
-        "pass_mark": 70,
-        "practical": false
-      }
-    ]
-  },
   "VI": {
     "source": "legacy qualification: portfolio assessment only",
     "units": []

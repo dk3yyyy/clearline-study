@@ -52,16 +52,18 @@ const CONTENT_DATE = '2026-11-11';
 const DATA_VERSION = '20261228aa';
 const EXAM_KEY = 'shiftready-exam-v1';
 const PRACTICE_KEY = 'shiftready-practice-v1';
-const defaultStore = { answers: {}, studied: {}, reports: [], attempts: [], checklist: {}, reportsClearedAt: '' };
+const defaultStore = { answers: {}, studied: {}, studiedAt: {}, reports: [], attempts: [], checklist: {}, checklistAt: {}, reportsClearedAt: '' };
 const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const normaliseStore = (raw) => ({
   ...defaultStore,
   ...(isRecord(raw) ? raw : {}),
   answers: isRecord(raw?.answers) ? raw.answers : {},
   studied: isRecord(raw?.studied) ? raw.studied : {},
+  studiedAt: isRecord(raw?.studiedAt) ? raw.studiedAt : {},
   reports: Array.isArray(raw?.reports) ? raw.reports : [],
   attempts: Array.isArray(raw?.attempts) ? raw.attempts : [],
   checklist: isRecord(raw?.checklist) ? raw.checklist : {},
+  checklistAt: isRecord(raw?.checklistAt) ? raw.checklistAt : {},
   reportsClearedAt: typeof raw?.reportsClearedAt === 'string' ? raw.reportsClearedAt : ''
 });
 
@@ -258,9 +260,14 @@ function renderHome() {
   const randomQual = randomQuestion?.qualifications?.find((id) => qualById(id)) || 'DS';
   const randomHref = randomQuestion ? href(`practice/${randomQual}?objective=${encodeURIComponent(randomQuestion.objective_id)}`) : href('practice/DS');
   const coreIds = new Set(['DS', 'SO', 'CCTV', 'CP', 'CVIT']);
-  const core = activeQuals.filter((qual) => coreIds.has(qual.id));
-  const refreshers = activeQuals.filter((qual) => qual.id.endsWith('-REF') || qual.id === 'EFAW');
-  const legacy = activeQuals.filter((qual) => !coreIds.has(qual.id) && !qual.id.endsWith('-REF') && qual.id !== 'EFAW');
+  // A qualification with no units and no questions has nothing to open, so it
+  // is listed as in preparation rather than linking to an empty page.
+  const hasContent = (qual) => qualUnits(qual).length > 0 || qualQuestions(qual).length > 0;
+  const listable = activeQuals.filter(hasContent);
+  const pending = activeQuals.filter((qual) => !hasContent(qual));
+  const core = listable.filter((qual) => coreIds.has(qual.id));
+  const refreshers = listable.filter((qual) => qual.id.endsWith('-REF') || qual.id === 'EFAW');
+  const legacy = listable.filter((qual) => !coreIds.has(qual.id) && !qual.id.endsWith('-REF') && qual.id !== 'EFAW');
 
   const card = (qual) => {
     const questions = qualQuestions(qual);
@@ -302,6 +309,7 @@ function renderHome() {
     <h3 class="group-heading">Refreshers and supporting modules</h3>
     <div class="refresher-grid">${refreshers.map(row).join('')}</div>
     ${legacy.length ? `<p class="legacy-note">${legacy.map((qual) => `<span class="qual-code">${esc(qual.id)}</span> ${esc(qual.name)} <span>${esc(qual.description)}</span> <a href="${href(`qual/${qual.id}`)}">Open qualification</a>`).join('')}</p>` : ''}
+    ${pending.length ? `<p class="legacy-note">${pending.map((qual) => `<span class="qual-code">${esc(qual.id)}</span> ${esc(qual.name)} <span>In preparation: ${esc(qual.description)} No syllabus or questions are published yet.</span>`).join('')}</p>` : ''}
     <p class="hero-random"><a href="${randomHref}">Try a random question →</a></p>
     <p class="hero-note">Draft question bank. Not affiliated with the SIA or any awarding organisation.</p>
   </div></section>
@@ -319,13 +327,18 @@ function renderHome() {
 function renderQual(qualId) {
   const qual = qualById(qualId);
   if (!qual) return renderNotFound();
+  const qs = qualQuestions(qual);
+  const units = qualUnits(qual);
+  if (!units.length && !qs.length) {
+    setActiveNav('');
+    $('#app').innerHTML = `<section class="page-head"><div class="shell"><div class="breadcrumb"><a href="${href('')}">Home</a><span>/</span><span>${esc(qual.id)}</span></div><div class="page-head-grid"><div><p class="kicker">In preparation</p><h1>${esc(qual.name)}</h1><p>${esc(qual.description || '')}</p><p class="small-note">There is no syllabus or question bank for this module yet, so there is nothing to study here. It is listed for reference only.</p><div class="question-foot"><a class="button button-primary" href="${href('')}">Back to the qualifications</a></div></div></div></div></section>`;
+    return;
+  }
   setActiveNav('learn', qual.id);
   store.lastQual = qual.id;
   saveStore();
-  const qs = qualQuestions(qual);
   const progress = progressFor(qs);
   const best = bestScore(qual.id);
-  const units = qualUnits(qual);
   const rows = units.map((unit, index) => {
     const up = unitProgress(unit);
     const exam = formatFor(qual, unit.id);
@@ -397,6 +410,7 @@ function renderLearn(qualId) {
     const id = button.dataset.studied;
     const y = window.scrollY;
     store.studied[id] = !store.studied[id];
+    store.studiedAt[id] = new Date().toISOString();
     saveStore();
     renderLearn(qual.id);
     window.scrollTo({ top: y, behavior: 'auto' });
@@ -936,17 +950,24 @@ function renderWeak() {
   setActiveNav('weak');
   const wrongIds = Object.entries(store.answers).filter(([, a]) => a.correct === false).map(([id]) => id);
   const wrong = wrongIds.map(questionById).filter(Boolean);
-  const byQual = DATA.syllabus.qualifications.map((qual) => {
-    const applied = qualQuestions(qual).filter((q) => wrongIds.includes(q.id));
-    return { qual, count: applied.length };
-  }).filter((row) => row.count);
-  const rows = byQual.map(({ qual, count }) => {
-    const unitCount = qualUnits(qual).filter((u) => qualQuestions(qual).some((q) => q.unit === u.id && wrongIds.includes(q.id))).length;
-    return `<div class="list-row"><div><h3>${esc(qual.name)}</h3><p>${count} missed question${count === 1 ? '' : 's'} across ${unitCount} unit${unitCount === 1 ? '' : 's'}.</p></div><div class="list-row-actions"><a class="button button-primary button-small" href="${href(`practice/${qual.id}?mode=weak`)}">Drill missed questions</a><a class="button button-ghost button-small" href="${href(`qual/${qual.id}`)}">Open qualification</a></div></div>`;
+  // U1-COMMON belongs to DS, SO and CCTV, so listing by qualification repeated
+  // every shared question on each card. List each missed question once and
+  // name the other qualifications it also counts towards.
+  const qualsFor = (question) => DATA.syllabus.qualifications.filter((qual) => qualQuestions(qual).some((q) => q.id === question.id));
+  const covered = new Set();
+  const rows = wrong.map((q) => {
+    const quals = qualsFor(q);
+    quals.forEach((qual) => covered.add(qual.id));
+    const lead = quals[0];
+    const also = quals.slice(1).map((qual) => qual.id);
+    const link = lead
+      ? `<a class="button button-primary button-small" href="${href(`practice/${lead.id}?objective=${encodeURIComponent(q.objective_id)}&mode=weak&new=1`)}">Drill this question</a>`
+      : '';
+    return `<div class="list-row"><div><h3>${esc(shortObjective(q.stem, 150))}</h3><p>${esc(shortUnitName(q.unit, q.unit))}${also.length ? ` · also counts towards ${esc(also.join(', '))}` : ''}</p></div><div class="list-row-actions">${link}</div></div>`;
   }).join('');
-  $('#app').innerHTML = `<section class="page-head"><div class="shell"><div class="breadcrumb"><a href="${href('')}">Home</a><span>/</span><span>Weak spots</span></div><div class="page-head-grid"><div><p class="kicker">Weak spots</p><h1>Questions to work on.</h1><p>Questions you answered incorrectly are stored in this browser. Drill them, then return to the syllabus or try another practice set.</p></div><aside class="page-head-aside"><dl class="qual-stats"><div><dt>Missed</dt><dd>${wrong.length}</dd></div><div><dt>Qualifications</dt><dd>${byQual.length}</dd></div></dl>${byQual[0] ? `<a class="button button-primary" href="${href(`practice/${byQual[0].qual.id}?mode=weak`)}">Drill ${esc(byQual[0].qual.name)} questions</a>` : ''}</aside></div></div></section><section class="page-section"><div class="shell">${rows ? `<div class="list-page">${rows}</div>` : `<div class="empty-card"><h2>Nothing to drill yet.</h2><p>Practice a set or submit a mock paper. Questions you answer incorrectly will appear here.</p><a class="button button-primary" href="${href('practice/DS')}">Start practice</a></div>`}</div></section>`;
+  const firstQual = DATA.syllabus.qualifications.find((qual) => covered.has(qual.id));
+  $('#app').innerHTML = `<section class="page-head"><div class="shell"><div class="breadcrumb"><a href="${href('')}">Home</a><span>/</span><span>Weak spots</span></div><div class="page-head-grid"><div><p class="kicker">Weak spots</p><h1>Questions to work on.</h1><p>Questions you answered incorrectly are stored in this browser. Drill them, then return to the syllabus or try another practice set.</p></div><aside class="page-head-aside"><dl class="qual-stats"><div><dt>Missed</dt><dd>${wrong.length}</dd></div><div><dt>Qualifications</dt><dd>${covered.size}</dd></div></dl>${firstQual ? `<a class="button button-primary" href="${href(`practice/${firstQual.id}?mode=weak`)}">Drill ${esc(firstQual.name)} questions</a>` : ''}</aside></div></div></section><section class="page-section"><div class="shell">${rows ? `<div class="list-page">${rows}</div>` : `<div class="empty-card"><h2>Nothing to drill yet.</h2><p>Practice a set or submit a mock paper. Questions you answer incorrectly will appear here.</p><a class="button button-primary" href="${href('practice/DS')}">Start practice</a></div>`}</div></section>`;
 }
-
 function renderReports() {
   setActiveNav('');
   const rows = store.reports.map((r) => {
@@ -995,7 +1016,11 @@ function renderChecklists(qualId) {
     return `<div class="session-block"><div class="session-title"><span class="session-number">·</span><div><h2>${esc(unit.name)}</h2><p>Practical areas are assessed in class by a qualified trainer. This list is for preparation, not a substitute for the assessment.</p></div></div><ul class="checklist">${items}</ul></div>`;
   }).join('');
   $('#app').innerHTML = `<section class="page-head"><div class="shell"><div class="breadcrumb"><a href="${href('')}">Home</a><span>/</span><a href="${href(`qual/${qual.id}`)}">${esc(qual.id)}</a><span>/</span><span>Practical</span></div><div class="page-head-grid"><div><p class="kicker">Practical preparation</p><h1>What you will be asked to show.</h1><p>Tick these off before the practical day. The checklist is knowledge preparation only; physical intervention techniques must be learned from a qualified trainer.</p></div><aside class="page-head-aside"><p class="small-note">The practical is not simulated on this site. The site helps you arrive prepared.</p></aside></div></div></section><section class="page-section"><div class="shell">${blocks}</div></section>`;
-  $$('[data-check]').forEach((input) => input.addEventListener('change', () => { store.checklist[input.dataset.check] = input.checked; saveStore(); }));
+  $$('[data-check]').forEach((input) => input.addEventListener('change', () => {
+    store.checklist[input.dataset.check] = input.checked;
+    store.checklistAt[input.dataset.check] = new Date().toISOString();
+    saveStore();
+  }));
 }
 
 function renderAbout() {

@@ -77,3 +77,27 @@ test('merging tolerates empty or missing stores', () => {
   assert.deepEqual(mergeStore(undefined, undefined).attempts, []);
   assert.equal(mergeStore({ lastQual: 'DS' }, {}).lastQual, 'DS');
 });
+
+test('a stamped tick from the other tab beats a stale flag in this tab', () => {
+  const ticked = { studied: { o1: true }, studiedAt: { o1: '2026-01-01T11:00:00.000Z' }, checklist: { c1: true }, checklistAt: { c1: '2026-01-01T11:00:00.000Z' } };
+  const stale = { studied: { o1: false }, studiedAt: { o1: '2026-01-01T10:00:00.000Z' }, checklist: { c1: false }, checklistAt: { c1: '2026-01-01T10:00:00.000Z' } };
+  for (const merged of [mergeStore(stale, ticked), mergeStore(ticked, stale)]) {
+    assert.equal(merged.studied.o1, true);
+    assert.equal(merged.checklist.c1, true);
+    assert.equal(merged.studiedAt.o1, '2026-01-01T11:00:00.000Z');
+  }
+});
+
+test('a newer deliberate untick still clears a flag', () => {
+  const unticked = { studied: { o1: false }, studiedAt: { o1: '2026-01-01T12:00:00.000Z' } };
+  const older = { studied: { o1: true }, studiedAt: { o1: '2026-01-01T11:00:00.000Z' } };
+  assert.equal(mergeStore(unticked, older).studied.o1, false);
+  assert.equal(mergeStore(older, unticked).studied.o1, false);
+});
+
+test('untimestamped flags keep the old saving-tab-wins behaviour', () => {
+  const a = { studied: { o1: true } };
+  const b = { studied: { o1: false } };
+  assert.equal(mergeStore(a, b).studied.o1, true);
+  assert.equal(mergeStore(b, a).studied.o1, false);
+});

@@ -5,6 +5,7 @@ const SHELL = [
   './index.html',
   './assets/styles.css?v=20261228aa',
   './assets/shiftready.css?v=20261228aa',
+  './assets/boot.js?v=20261228aa',
   './assets/app.js?v=20261228aa',
   './assets/store.js?v=20261228aa',
   './assets/scoring.js?v=20261228aa',
