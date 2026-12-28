@@ -1,20 +1,20 @@
 /* ShiftReady offline shell. Bump CACHE when the app version changes. */
-const CACHE = 'shiftready-20261112ar';
+const CACHE = 'shiftready-20261228aa';
 const SHELL = [
   './',
   './index.html',
-  './assets/styles.css?v=20261112ar',
-  './assets/shiftready.css?v=20261112ar',
-  './assets/app.js?v=20261112ar',
-  './assets/store.js?v=20261112ar',
-  './assets/scoring.js?v=20261112ar',
-  './assets/favicon.svg?v=20261112ar',
+  './assets/styles.css?v=20261228aa',
+  './assets/shiftready.css?v=20261228aa',
+  './assets/app.js?v=20261228aa',
+  './assets/store.js?v=20261228aa',
+  './assets/scoring.js?v=20261228aa',
+  './assets/favicon.svg?v=20261228aa',
   './assets/icon-192.png',
   './assets/icon-512.png',
-  './data/syllabus.json?v=20261112ar',
-  './data/exam_formats.json?v=20261112ar',
-  './data/questions.json?v=20261112ar',
-  './data/checklists.json?v=20261112ar'
+  './data/syllabus.json?v=20261228aa',
+  './data/exam_formats.json?v=20261228aa',
+  './data/questions.json?v=20261228aa',
+  './data/checklists.json?v=20261228aa'
 ];
 
 self.addEventListener('install', (event) => {
